@@ -14,9 +14,6 @@
       "com.chevvy.ChevvyEnchants"
     ]
   },
-  "mixins": [
-    "modid.mixins.json"
-  ],
   "depends": {
     "fabricloader": ">=0.18.1",
     "minecraft": "~1.21.11",
