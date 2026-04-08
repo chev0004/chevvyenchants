@@ -11,6 +11,7 @@ public class ChevvyEnchants implements ModInitializer {
 	@Override
 	public void onInitialize() {
 		ChevvyEnchantCommands.register();
+		ChevvyVillagerTrades.register();
 		Excavation.register();
 		Gravedigger.register();
 		LOGGER.info("ChevvyEnchants initialized");
