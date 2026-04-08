@@ -1,0 +1,7 @@
+{
+  "chevvyenchants.enchant.excavation": "大発掘",
+  "chevvyenchants.command.excavation.added": "手持ちのツルハシに【大発掘】のエンチャントを刻み込んだ。",
+  "chevvyenchants.command.excavation.cleared": "手持ちのアイテムから【大発掘】の力を解き放った。",
+  "chevvyenchants.command.excavation.need_pickaxe": "メインハンドにツルハシを構えよ。",
+  "chevvyenchants.command.excavation.players_only": "このコマンドはプレイヤーのみが使用できる。"
+}
