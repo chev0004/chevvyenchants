@@ -9,8 +9,10 @@ import net.minecraft.block.BlockState;
 import net.minecraft.component.DataComponentTypes;
 import net.minecraft.component.type.LoreComponent;
 import net.minecraft.component.type.NbtComponent;
+import net.minecraft.enchantment.EnchantmentHelper;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NbtCompound;
+import net.minecraft.registry.RegistryKeys;
 import net.minecraft.registry.tag.BlockTags;
 import net.minecraft.registry.tag.ItemTags;
 import net.minecraft.server.command.CommandManager;
@@ -18,7 +20,6 @@ import net.minecraft.server.command.ServerCommandSource;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.text.Text;
 import net.minecraft.text.TranslatableTextContent;
-import net.minecraft.util.Formatting;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Vec3d;
 import net.minecraft.world.World;
@@ -39,6 +40,31 @@ public final class Gravedigger {
 		PlayerBlockBreakEvents.AFTER.register(Gravedigger::afterBlockBreak);
 	}
 
+	public static void applyEnchantToStack(ItemStack stack, World world) {
+		world.getRegistryManager()
+			.getOrThrow(RegistryKeys.ENCHANTMENT)
+			.getOptional(ChevvyEnchantKeys.GRAVEDIGGER)
+			.ifPresent(e -> stack.addEnchantment(e, 1));
+		NbtComponent.set(DataComponentTypes.CUSTOM_DATA, stack, nbt -> nbt.remove(NBT_KEY));
+		stripModLore(stack);
+	}
+
+	private static void stripModLore(ItemStack stack) {
+		LoreComponent lore = stack.getOrDefault(DataComponentTypes.LORE, LoreComponent.DEFAULT);
+		List<Text> lines = new ArrayList<>();
+		for (Text line : lore.lines()) {
+			if (line.getContent() instanceof TranslatableTextContent t && LORE_KEY.equals(t.getKey())) {
+				continue;
+			}
+			lines.add(line);
+		}
+		if (lines.isEmpty()) {
+			stack.remove(DataComponentTypes.LORE);
+		} else {
+			stack.set(DataComponentTypes.LORE, new LoreComponent(lines));
+		}
+	}
+
 	private static int addEnchant(CommandContext<ServerCommandSource> context) {
 		ServerCommandSource source = context.getSource();
 		if (!(source.getEntity() instanceof ServerPlayerEntity player)) {
@@ -50,17 +76,7 @@ public final class Gravedigger {
 			source.sendError(Text.translatable("chevvyenchants.command.gravedigger.need_shovel"));
 			return 0;
 		}
-		NbtComponent.set(DataComponentTypes.CUSTOM_DATA, stack, nbt -> nbt.putInt(NBT_KEY, 1));
-		LoreComponent lore = stack.getOrDefault(DataComponentTypes.LORE, LoreComponent.DEFAULT);
-		List<Text> lines = new ArrayList<>();
-		for (Text line : lore.lines()) {
-			if (line.getContent() instanceof TranslatableTextContent t && LORE_KEY.equals(t.getKey())) {
-				continue;
-			}
-			lines.add(line);
-		}
-		lines.add(Text.translatable(LORE_KEY).formatted(Formatting.LIGHT_PURPLE));
-		stack.set(DataComponentTypes.LORE, new LoreComponent(lines));
+		applyEnchantToStack(stack, player.getEntityWorld());
 		source.sendFeedback(() -> Text.translatable("chevvyenchants.command.gravedigger.added"), false);
 		return 1;
 	}
@@ -76,20 +92,13 @@ public final class Gravedigger {
 			source.sendError(Text.translatable("chevvyenchants.command.gravedigger.need_shovel"));
 			return 0;
 		}
+		World world = player.getEntityWorld();
+		world.getRegistryManager()
+			.getOrThrow(RegistryKeys.ENCHANTMENT)
+			.getOptional(ChevvyEnchantKeys.GRAVEDIGGER)
+			.ifPresent(e -> EnchantmentHelper.apply(stack, b -> b.remove(entry -> entry.equals(e))));
 		NbtComponent.set(DataComponentTypes.CUSTOM_DATA, stack, nbt -> nbt.remove(NBT_KEY));
-		LoreComponent lore = stack.getOrDefault(DataComponentTypes.LORE, LoreComponent.DEFAULT);
-		List<Text> lines = new ArrayList<>();
-		for (Text line : lore.lines()) {
-			if (line.getContent() instanceof TranslatableTextContent t && LORE_KEY.equals(t.getKey())) {
-				continue;
-			}
-			lines.add(line);
-		}
-		if (lines.isEmpty()) {
-			stack.remove(DataComponentTypes.LORE);
-		} else {
-			stack.set(DataComponentTypes.LORE, new LoreComponent(lines));
-		}
+		stripModLore(stack);
 		source.sendFeedback(() -> Text.translatable("chevvyenchants.command.gravedigger.cleared"), false);
 		return 1;
 	}
@@ -114,7 +123,7 @@ public final class Gravedigger {
 			return;
 		}
 		ItemStack tool = serverPlayer.getMainHandStack();
-		if (!tool.isIn(ItemTags.SHOVELS) || !hasEnchant(tool)) {
+		if (!tool.isIn(ItemTags.SHOVELS) || !isOnStack(tool, world)) {
 			return;
 		}
 		if (!state.isIn(BlockTags.SHOVEL_MINEABLE)) {
@@ -139,9 +148,15 @@ public final class Gravedigger {
 		}
 	}
 
-	private static boolean hasEnchant(ItemStack stack) {
+	public static boolean isOnStack(ItemStack stack, World world) {
 		if (stack.isEmpty()) {
 			return false;
+		}
+		var opt = world.getRegistryManager()
+			.getOrThrow(RegistryKeys.ENCHANTMENT)
+			.getOptional(ChevvyEnchantKeys.GRAVEDIGGER);
+		if (opt.isPresent() && EnchantmentHelper.getEnchantments(stack).getLevel(opt.get()) > 0) {
+			return true;
 		}
 		NbtCompound nbt = stack.getOrDefault(DataComponentTypes.CUSTOM_DATA, NbtComponent.DEFAULT).copyNbt();
 		return nbt.getInt(NBT_KEY, 0) >= 1;
