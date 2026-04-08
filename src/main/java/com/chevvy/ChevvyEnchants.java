@@ -10,6 +10,7 @@ public class ChevvyEnchants implements ModInitializer {
 
 	@Override
 	public void onInitialize() {
-		LOGGER.info("Hello Fabric world!");
+		Excavation.register();
+		LOGGER.info("ChevvyEnchants initialized");
 	}
 }
