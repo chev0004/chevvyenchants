@@ -1,0 +1,7 @@
+{
+  "chevvyenchants.enchant.excavation": "Excavation",
+  "chevvyenchants.command.excavation.added": "Applied Excavation to the held pickaxe.",
+  "chevvyenchants.command.excavation.cleared": "Removed Excavation from the held item.",
+  "chevvyenchants.command.excavation.need_pickaxe": "Hold a pickaxe in your main hand.",
+  "chevvyenchants.command.excavation.players_only": "This command can only be used by a player."
+}
