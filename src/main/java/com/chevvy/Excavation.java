@@ -1,11 +1,9 @@
 package com.chevvy;
 
-import com.mojang.authlib.GameProfile;
+import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.brigadier.context.CommandContext;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Objects;
-import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
 import net.fabricmc.fabric.api.event.player.PlayerBlockBreakEvents;
 import net.minecraft.block.BlockState;
 import net.minecraft.component.DataComponentTypes;
@@ -15,7 +13,6 @@ import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NbtCompound;
 import net.minecraft.registry.tag.BlockTags;
 import net.minecraft.registry.tag.ItemTags;
-import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.command.CommandManager;
 import net.minecraft.server.command.ServerCommandSource;
 import net.minecraft.server.network.ServerPlayerEntity;
@@ -30,47 +27,16 @@ public final class Excavation {
 	public static final String NBT_KEY = "chevvyenchants_excavation";
 	public static final String LORE_KEY = "chevvyenchants.enchant.excavation";
 
-	private static final ThreadLocal<Boolean> IN_CHAIN = ThreadLocal.withInitial(() -> false);
-
 	private Excavation() {}
+
+	static LiteralArgumentBuilder<ServerCommandSource> commandBranch() {
+		return CommandManager.literal("excavation")
+			.then(CommandManager.literal("add").executes(Excavation::addExcavation))
+			.then(CommandManager.literal("clear").executes(Excavation::clearExcavation));
+	}
 
 	public static void register() {
 		PlayerBlockBreakEvents.AFTER.register(Excavation::afterBlockBreak);
-		CommandRegistrationCallback.EVENT.register((dispatcher, registryAccess, environment) -> {
-			dispatcher.register(
-				CommandManager.literal("chevvyenchants")
-					.requires(Excavation::canUseEnchantCommands)
-					.then(
-						CommandManager.literal("excavation")
-							.then(
-								CommandManager.literal("add")
-									.executes(Excavation::addExcavation)
-							)
-							.then(
-								CommandManager.literal("clear")
-									.executes(Excavation::clearExcavation)
-							)
-					)
-			);
-		});
-	}
-
-	private static boolean canUseEnchantCommands(ServerCommandSource source) {
-		if (CommandManager.requirePermissionLevel(CommandManager.GAMEMASTERS_CHECK).test(source)) {
-			return true;
-		}
-		MinecraftServer server = source.getServer();
-		if (server == null) {
-			return false;
-		}
-		if (!server.isSingleplayer()) {
-			return false;
-		}
-		if (!(source.getEntity() instanceof ServerPlayerEntity player)) {
-			return false;
-		}
-		GameProfile host = server.getHostProfile();
-		return host != null && Objects.equals(player.getGameProfile(), host);
 	}
 
 	private static int addExcavation(CommandContext<ServerCommandSource> context) {
@@ -138,7 +104,7 @@ public final class Excavation {
 		if (world.isClient()) {
 			return;
 		}
-		if (IN_CHAIN.get()) {
+		if (ChevvyMiningPlane.inChainedBreak()) {
 			return;
 		}
 		if (!(player instanceof ServerPlayerEntity serverPlayer)) {
@@ -155,8 +121,8 @@ public final class Excavation {
 			return;
 		}
 		Vec3d look = player.getRotationVec(1.0f);
-		List<BlockPos> extra = offsetsForPlane(pos, look);
-		IN_CHAIN.set(true);
+		List<BlockPos> extra = ChevvyMiningPlane.offsetsForPlane(pos, look);
+		ChevvyMiningPlane.setChainedBreak(true);
 		try {
 			for (BlockPos target : extra) {
 				if (target.equals(pos)) {
@@ -169,7 +135,7 @@ public final class Excavation {
 				serverPlayer.interactionManager.tryBreakBlock(target);
 			}
 		} finally {
-			IN_CHAIN.set(false);
+			ChevvyMiningPlane.setChainedBreak(false);
 		}
 	}
 
@@ -179,32 +145,5 @@ public final class Excavation {
 		}
 		NbtCompound nbt = stack.getOrDefault(DataComponentTypes.CUSTOM_DATA, NbtComponent.DEFAULT).copyNbt();
 		return nbt.getInt(NBT_KEY, 0) >= 1;
-	}
-
-	private static List<BlockPos> offsetsForPlane(BlockPos center, Vec3d look) {
-		double ax = Math.abs(look.x);
-		double ay = Math.abs(look.y);
-		double az = Math.abs(look.z);
-		List<BlockPos> out = new ArrayList<>(9);
-		if (ax >= ay && ax >= az) {
-			for (int dy = -1; dy <= 1; dy++) {
-				for (int dz = -1; dz <= 1; dz++) {
-					out.add(center.add(0, dy, dz));
-				}
-			}
-		} else if (ay >= ax && ay >= az) {
-			for (int dx = -1; dx <= 1; dx++) {
-				for (int dz = -1; dz <= 1; dz++) {
-					out.add(center.add(dx, 0, dz));
-				}
-			}
-		} else {
-			for (int dx = -1; dx <= 1; dx++) {
-				for (int dy = -1; dy <= 1; dy++) {
-					out.add(center.add(dx, dy, 0));
-				}
-			}
-		}
-		return out;
 	}
 }

@@ -10,7 +10,9 @@ public class ChevvyEnchants implements ModInitializer {
 
 	@Override
 	public void onInitialize() {
+		ChevvyEnchantCommands.register();
 		Excavation.register();
+		Gravedigger.register();
 		LOGGER.info("ChevvyEnchants initialized");
 	}
 }
